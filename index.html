@@ -9,7 +9,58 @@
 <body>
   <main class="game-container">
     <canvas id="gameCanvas" aria-label="Crucible Centrifuge game canvas"></canvas>
+
+    <!-- Front Page Overlay -->
+    <section id="frontPage" class="front-page" aria-label="Main Menu">
+      <div class="menu-card">
+        <p class="menu-kicker">INDUSTRIAL ORE SEPARATION</p>
+        <h1 class="menu-title">CRUCIBLE <span>CENTRIFUGE</span></h1>
+        <p class="menu-subtitle">
+          Sort mixed ores by density using spinning centrifuge drums, coupled gears, and molten slag timing.
+        </p>
+
+        <div class="menu-actions">
+          <button id="startBtn" class="btn btn-primary" type="button">Start Game</button>
+          <button id="levelsBtn" class="btn btn-secondary" type="button">Levels</button>
+          <button id="instructionsBtn" class="btn btn-secondary" type="button">Instructions</button>
+        </div>
+
+        <div id="levelsPanel" class="menu-panel hidden">
+          <h2>Select Batch</h2>
+          <div class="levels-grid">
+            <button class="level-card" data-level="0" type="button">
+              <span class="level-tag calm">CALM</span>
+              <strong>Level 1</strong>
+              <small>Basic Assay • Guided • ∞</small>
+            </button>
+            <button class="level-card" data-level="1" type="button">
+              <span class="level-tag hazard">HAZARD</span>
+              <strong>Level 2</strong>
+              <small>Alloy Balance • 75s</small>
+            </button>
+            <button class="level-card" data-level="2" type="button">
+              <span class="level-tag hazard">HAZARD</span>
+              <strong>Level 3</strong>
+              <small>Master Crucible • 90s</small>
+            </button>
+          </div>
+        </div>
+
+        <div id="instructionsPanel" class="menu-panel hidden">
+          <h2>Instructions</h2>
+          <ul class="instructions-list">
+            <li><kbd>A</kbd> / <kbd>D</kbd> or Arrows — Move left / right</li>
+            <li><kbd>W</kbd> / <kbd>Up</kbd> / <kbd>Space</kbd> — Jump</li>
+            <li><kbd>E</kbd> — Pick up ore, drop ore, or load nearest density drum</li>
+            <li><kbd>Q</kbd> / <kbd>R</kbd> (hold <kbd>Shift</kbd>) — Spin hovered or nearest drum CCW / CW</li>
+            <li><strong>Mouse:</strong> Drag drum to rotate, scroll wheel for RPM, click to load/impulse</li>
+            <li><kbd>P</kbd> — Pause / Resume &nbsp;•&nbsp; <kbd>Shift</kbd>+<kbd>R</kbd> — Instant Restart</li>
+          </ul>
+        </div>
+      </div>
+    </section>
   </main>
+
   <script src="js/background.js"></script>
   <script src="js/platforms.js"></script>
   <script src="js/slag.js"></script>

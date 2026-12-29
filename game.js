@@ -16,11 +16,43 @@
     dpr: 1,
     time: 0,
     lastTimestamp: 0,
+    started: false,
     paused: false,
     fps: 0,
     frameCount: 0,
     fpsTimer: 0,
   };
+
+  const frontPage = document.getElementById("frontPage");
+  const startBtn = document.getElementById("startBtn");
+  const levelsBtn = document.getElementById("levelsBtn");
+  const instructionsBtn = document.getElementById("instructionsBtn");
+  const levelsPanel = document.getElementById("levelsPanel");
+  const instructionsPanel = document.getElementById("instructionsPanel");
+
+  function startLevel(levelIndex = 0) {
+    Entities.restartGame(Platforms.list);
+    Entities.puzzleIndex = levelIndex;
+    Entities.levelTimer = Entities.getCurrentPuzzle().timeLimit || 0;
+    state.started = true;
+    state.paused = false;
+    frontPage.classList.add("hidden");
+  }
+
+  startBtn.addEventListener("click", () => startLevel(0));
+  levelsBtn.addEventListener("click", () => {
+    levelsPanel.classList.toggle("hidden");
+    instructionsPanel.classList.add("hidden");
+  });
+  instructionsBtn.addEventListener("click", () => {
+    instructionsPanel.classList.toggle("hidden");
+    levelsPanel.classList.add("hidden");
+  });
+  document.querySelectorAll(".level-card").forEach((card) => {
+    card.addEventListener("click", () => {
+      startLevel(Number(card.dataset.level) || 0);
+    });
+  });
 
   function buildWorld() {
     Background.build(state.width, state.height);
@@ -120,7 +152,13 @@
     }
 
     if (!state.paused) {
-      update(dt);
+      if (state.started) {
+        update(dt);
+      } else {
+        state.time += dt;
+        Background.update(dt, state.time);
+        Slag.update(dt, state.time, state.width, state.height, true);
+      }
     }
     render();
 
@@ -128,6 +166,7 @@
   }
 
   function handleKeyDown(event) {
+    if (!state.started) return;
     if (event.key === "p" || event.key === "P") {
       state.paused = !state.paused;
       return;
