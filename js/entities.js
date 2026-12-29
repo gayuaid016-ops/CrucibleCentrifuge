@@ -181,6 +181,22 @@
       return PUZZLES[Math.min(this.puzzleIndex, PUZZLES.length - 1)];
     },
 
+    getGuideStep() {
+      if (this.puzzleIndex !== 0) return null;
+      if (this.puzzleComplete) {
+        return "Great job! Press [N] to start Batch 2 (slag crest hazards activate).";
+      }
+      const anySeparating = this.drums.some((d) => d.chamber.length > 0);
+      if (anySeparating) {
+        return "Step 3: Spin the active drum with [Q]/[R] or drag/scroll to speed up separation!";
+      }
+      if (this.player && this.player.carrying) {
+        const t = this.player.carrying.type;
+        return `Step 2: Bring ${t.name} to the ${t.band} drum and press [E] (or click) to load it.`;
+      }
+      return "Step 1: Move (A/D), Jump (W/Space) to an ore chunk and press [E] to pick it up.";
+    },
+
     checkPuzzleConditions() {
       if (this.puzzleComplete || this.allPuzzlesComplete) return;
       const req = this.getCurrentPuzzle().requirements;

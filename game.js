@@ -45,9 +45,10 @@
   function update(dt) {
     state.time += dt;
 
+    const calmMode = Entities.puzzleIndex === 0;
     Background.update(dt, state.time);
     Platforms.update(dt, state.time);
-    Slag.update(dt, state.time, state.width, state.height);
+    Slag.update(dt, state.time, state.width, state.height, calmMode);
     Entities.update(dt, state.width, state.height, Platforms.list, Slag.pits, Slag.getActiveCrests());
   }
 
@@ -61,10 +62,30 @@
     ctx.fillStyle = "rgba(251, 146, 60, 0.85)";
     ctx.font = "400 12px system-ui, -apple-system, sans-serif";
     ctx.fillText(
-      "Phase 12 — Coupled Gear Mechanisms & Momentum Transfer",
+      "Phase 13 — Level 1 Guided Tutorial & Calm Foundry Mode",
       20,
       40
     );
+
+    // Guided instruction banner for Level 1
+    const guide = Entities.getGuideStep();
+    if (guide) {
+      ctx.font = "500 12px system-ui, -apple-system, sans-serif";
+      const gw = Math.min(state.width - 40, ctx.measureText(guide).width + 32);
+      const gx = (state.width - gw) * 0.5;
+      const gy = 18;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+      ctx.fillRect(gx, gy, gw, 28);
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.65)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(gx, gy, gw, 28);
+      ctx.fillStyle = "#e0f2fe";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(guide, state.width * 0.5, gy + 14);
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+    }
 
     // Compact puzzle requirements panel
     const puzzle = Entities.getCurrentPuzzle();

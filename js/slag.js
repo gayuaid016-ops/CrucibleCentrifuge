@@ -51,9 +51,14 @@
       return crests;
     },
 
-    update(dt, time, width, height) {
+    update(dt, time, width, height, calmMode = false) {
       // Timed slag crest hazard cycle: calm -> warning -> erupt -> calm
       for (const pit of this.pits) {
+        if (calmMode) {
+          pit.state = "calm";
+          pit.crestH = Math.max(0, pit.crestH - 180 * dt);
+          continue;
+        }
         pit.timer -= dt;
         if (pit.state === "calm") {
           pit.crestH = Math.max(0, pit.crestH - 180 * dt);
