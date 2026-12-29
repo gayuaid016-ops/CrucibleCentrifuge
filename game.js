@@ -62,7 +62,7 @@
     ctx.fillStyle = "rgba(251, 146, 60, 0.85)";
     ctx.font = "400 12px system-ui, -apple-system, sans-serif";
     ctx.fillText(
-      "Phase 13 — Level 1 Guided Tutorial & Calm Foundry Mode",
+      "Phase 14 — Level 2 Dual Target, Split Lanes, Coupled Gears & Tight Timer",
       20,
       40
     );
@@ -98,7 +98,12 @@
 
     ctx.fillStyle = "#e2e8f0";
     ctx.font = "600 12px system-ui, -apple-system, sans-serif";
-    ctx.fillText(puzzle.name, 30, 70);
+    const timerTag =
+      Entities.levelTimer > 0
+        ? `  [${Math.ceil(Entities.levelTimer)}s]`
+        : "";
+    ctx.fillStyle = Entities.levelTimer > 0 && Entities.levelTimer <= 15 ? "#f87171" : "#e2e8f0";
+    ctx.fillText(`${puzzle.name}${timerTag}`, 30, 70);
 
     ctx.font = "500 11px ui-monospace, SFMono-Regular, monospace";
     let rowY = 90;
@@ -152,6 +157,17 @@
       ctx.fillStyle = "#e2e8f0";
       ctx.font = "500 15px system-ui, -apple-system, sans-serif";
       ctx.fillText(subtitle, state.width * 0.5, state.height * 0.53);
+    } else if (Entities.levelFailed) {
+      ctx.fillStyle = "rgba(11, 14, 20, 0.55)";
+      ctx.fillRect(0, 0, state.width, state.height);
+      ctx.fillStyle = "#f87171";
+      ctx.font = "700 26px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("TIME UP!", state.width * 0.5, state.height * 0.46);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "500 15px system-ui, -apple-system, sans-serif";
+      ctx.fillText("Press [R] to Retry Batch", state.width * 0.5, state.height * 0.53);
     }
   }
 

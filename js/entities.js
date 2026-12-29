@@ -11,14 +11,17 @@
     {
       name: "Batch 1 — Basic Assay",
       requirements: { LIGHT: 1, MEDIUM: 1, HEAVY: 0 },
+      timeLimit: 0,
     },
     {
-      name: "Batch 2 — Alloy Balance",
+      name: "Batch 2 — Alloy Balance (Dual Lane)",
       requirements: { LIGHT: 2, MEDIUM: 1, HEAVY: 1 },
+      timeLimit: 75,
     },
     {
       name: "Batch 3 — Master Crucible",
       requirements: { LIGHT: 2, MEDIUM: 2, HEAVY: 2 },
+      timeLimit: 90,
     },
   ];
 
@@ -34,6 +37,8 @@
     puzzleIndex: 0,
     puzzleComplete: false,
     allPuzzlesComplete: false,
+    levelTimer: 0,
+    levelFailed: false,
     keys: {},
     interactQueued: false,
     gravity: 1200,
@@ -229,6 +234,19 @@
         this.puzzleIndex += 1;
       }
       this.puzzleComplete = false;
+      this.levelFailed = false;
+      this.levelTimer = this.getCurrentPuzzle().timeLimit || 0;
+      for (const d of this.drums) {
+        d.count = 0;
+        d.collected = 0;
+        d.chamber = [];
+      }
+    },
+
+    retryPuzzle() {
+      this.levelFailed = false;
+      this.puzzleComplete = false;
+      this.levelTimer = this.getCurrentPuzzle().timeLimit || 0;
       for (const d of this.drums) {
         d.count = 0;
         d.collected = 0;
@@ -247,6 +265,9 @@
       }
       if (k === "enter" && this.allPuzzlesComplete) {
         this.nextPuzzle();
+      }
+      if (k === "r" && this.levelFailed) {
+        this.retryPuzzle();
       }
     },
 
@@ -335,7 +356,16 @@
 
     update(dt, width, height, platforms, slagPits, slagCrests = []) {
       const p = this.player;
-      if (!p) return;
+      if (!p || this.levelFailed) return;
+
+      // Countdown timer for timed levels (Level 2+)
+      if (this.levelTimer > 0 && !this.puzzleComplete) {
+        this.levelTimer = Math.max(0, this.levelTimer - dt);
+        if (this.levelTimer === 0) {
+          this.levelFailed = true;
+          return;
+        }
+      }
 
       // Horizontal movement physics with smooth acceleration & friction
       let move = 0;
