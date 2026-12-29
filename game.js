@@ -61,7 +61,7 @@
     ctx.fillStyle = "rgba(251, 146, 60, 0.85)";
     ctx.font = "400 12px system-ui, -apple-system, sans-serif";
     ctx.fillText(
-      "Phase 5 — A/D Move • W/Space Jump • E Interact • Q/R or Drag/Scroll Drums to Spin",
+      "Phase 6 — Density & Centrifugal Force Separation • Q/R or Drag/Scroll Drums to Spin Faster",
       20,
       40
     );

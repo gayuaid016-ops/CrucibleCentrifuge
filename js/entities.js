@@ -56,6 +56,7 @@
           flashTimer: 0,
           flashColor: "#38bdf8",
           count: 0,
+          chamber: [],
         },
         {
           id: "drum-medium",
@@ -71,6 +72,7 @@
           flashTimer: 0,
           flashColor: "#cbd5e1",
           count: 0,
+          chamber: [],
         },
         {
           id: "drum-heavy",
@@ -86,6 +88,7 @@
           flashTimer: 0,
           flashColor: "#facc15",
           count: 0,
+          chamber: [],
         },
       ];
 
@@ -302,7 +305,7 @@
         }
       }
 
-      // Update density drums
+      // Update density drums & centrifuge separation physics
       for (const d of this.drums) {
         d.angle += d.spinSpeed * dt;
         if (d.flashTimer > 0) {
@@ -313,6 +316,39 @@
           const targetIdle = d.spinSpeed < 0 ? -1.8 : 1.8;
           if (Math.abs(d.spinSpeed) > 1.8) {
             d.spinSpeed += (targetIdle - d.spinSpeed) * Math.min(1, dt * 1.1);
+          }
+        }
+
+        // Update ores actively separating inside this drum chamber
+        const omega = Math.abs(d.spinSpeed);
+        for (let i = d.chamber.length - 1; i >= 0; i--) {
+          const sample = d.chamber[i];
+          const densityFactor = sample.type.density / 8.0; // normalized mass proxy
+          // Centrifugal force proxy: F = m * omega^2 * r
+          const centrifugalForce = densityFactor * omega * omega * Math.max(0.25, sample.radius);
+          sample.angle += d.spinSpeed * 1.15 * dt;
+          // Push outward radially based on density and rotational speed
+          sample.radius = Math.min(1.0, sample.radius + centrifugalForce * 0.012 * dt);
+          // Separation progress scales with centrifugal force
+          const sepRate = Math.min(1.6, 0.08 + centrifugalForce * 0.045);
+          sample.progress = Math.min(1.0, sample.progress + sepRate * dt);
+
+          if (sample.progress >= 1.0) {
+            d.chamber.splice(i, 1);
+            if (sample.type.band === d.band) {
+              const rpmBonus = omega >= 4.0 ? Math.round((omega - 3) * 15) : 0;
+              const points = 100 + Math.min(100, rpmBonus);
+              this.score += points;
+              d.count += 1;
+              d.flashColor = "#22c55e";
+              d.flashTimer = 0.65;
+              const tag = rpmBonus > 0 ? ` +${rpmBonus}G` : "";
+              this.addFeedback(d.x, d.y - d.h - 16, `SEPARATED ${sample.type.name} +${points}${tag}`, "#4ade80");
+            } else {
+              d.flashColor = "#ef4444";
+              d.flashTimer = 0.65;
+              this.addFeedback(d.x, d.y - d.h - 16, `IMPURITY: ${sample.type.name} Ejected`, "#f87171");
+            }
           }
         }
       }
@@ -357,21 +393,15 @@
       const p = this.player;
       if (!p || !p.carrying) return;
       const ore = p.carrying;
-      if (ore.type.band === drum.band) {
-        const rpmBonus = Math.abs(drum.spinSpeed) >= 4.0 ? 50 : 0;
-        const points = 100 + rpmBonus;
-        this.score += points;
-        drum.count += 1;
-        drum.spinSpeed = drum.spinSpeed < 0 ? -11 : 11;
-        drum.flashColor = "#22c55e";
-        drum.flashTimer = 0.65;
-        const bonusText = rpmBonus > 0 ? " (RPM BONUS!)" : "";
-        this.addFeedback(drum.x, drum.y - drum.h - 14, `+${points} ${ore.type.name}${bonusText}`, "#4ade80");
-      } else {
-        drum.flashColor = "#ef4444";
-        drum.flashTimer = 0.65;
-        this.addFeedback(drum.x, drum.y - drum.h - 14, `Wrong Drum (${drum.band})`, "#f87171");
-      }
+      drum.chamber.push({
+        type: ore.type,
+        angle: Math.random() * Math.PI * 2,
+        radius: 0.22,
+        progress: 0,
+      });
+      drum.flashColor = ore.type.color;
+      drum.flashTimer = 0.3;
+      this.addFeedback(drum.x, drum.y - drum.h - 14, `SEPARATING ${ore.type.name}...`, ore.type.color);
       p.carrying = null;
       if (this.ores.length < 4) {
         this.spawnRandomOre(platforms);
@@ -461,6 +491,27 @@
         ctx.lineTo(0, 12);
         ctx.stroke();
         ctx.restore();
+
+        // Render ore samples actively spinning & separating outward in chamber
+        for (const sample of d.chamber) {
+          const dist = 6 + sample.radius * 16;
+          const sx = rcx + Math.cos(sample.angle) * dist;
+          const sy = rcy + Math.sin(sample.angle) * dist;
+          ctx.fillStyle = sample.type.color;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Separation progress bar along the bottom edge of the drum
+        if (d.chamber.length > 0) {
+          const avgProgress =
+            d.chamber.reduce((sum, s) => sum + s.progress, 0) / d.chamber.length;
+          ctx.fillStyle = "rgba(15, 23, 42, 0.8)";
+          ctx.fillRect(left + 4, d.y - 8, d.w - 8, 4);
+          ctx.fillStyle = "#22c55e";
+          ctx.fillRect(left + 4, d.y - 8, (d.w - 8) * avgProgress, 4);
+        }
 
         // Band label above drum
         ctx.fillStyle = d.color;
