@@ -61,10 +61,34 @@
     ctx.fillStyle = "rgba(251, 146, 60, 0.85)";
     ctx.font = "400 12px system-ui, -apple-system, sans-serif";
     ctx.fillText(
-      "Phase 8 — Outer Collector Rings, Ore Detection, Collection & Combo Scoring",
+      "Phase 9 — Multi-Ore Batch Puzzles & Separation Requirements",
       20,
       40
     );
+
+    // Compact puzzle requirements panel
+    const puzzle = Entities.getCurrentPuzzle();
+    const req = puzzle.requirements;
+    ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+    ctx.fillRect(20, 62, 230, 82);
+    ctx.strokeStyle = Entities.puzzleComplete ? "#22c55e" : "rgba(148, 163, 184, 0.35)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(20, 62, 230, 82);
+
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "600 12px system-ui, -apple-system, sans-serif";
+    ctx.fillText(puzzle.name, 30, 70);
+
+    ctx.font = "500 11px ui-monospace, SFMono-Regular, monospace";
+    let rowY = 90;
+    for (const d of Entities.drums) {
+      const target = req[d.band] || 0;
+      if (target <= 0) continue;
+      const done = d.count >= target;
+      ctx.fillStyle = done ? "#4ade80" : d.color;
+      ctx.fillText(`${done ? "✓" : "○"} ${d.band.padEnd(6)} : ${d.count}/${target}`, 30, rowY);
+      rowY += 16;
+    }
 
     ctx.fillStyle = "rgba(148, 163, 184, 0.8)";
     ctx.font = "400 12px ui-monospace, SFMono-Regular, monospace";
@@ -92,6 +116,21 @@
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText("PAUSED", state.width * 0.5, state.height * 0.5);
+    } else if (Entities.puzzleComplete) {
+      ctx.fillStyle = "rgba(11, 14, 20, 0.45)";
+      ctx.fillRect(0, 0, state.width, state.height);
+      ctx.fillStyle = "#4ade80";
+      ctx.font = "700 26px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const title = Entities.allPuzzlesComplete ? "ALL BATCHES COMPLETE!" : "BATCH COMPLETE!";
+      const subtitle = Entities.allPuzzlesComplete
+        ? `Final Score: ${Entities.score} — Press [ENTER] to Restart`
+        : "Press [N] to Start Next Batch";
+      ctx.fillText(title, state.width * 0.5, state.height * 0.46);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "500 15px system-ui, -apple-system, sans-serif";
+      ctx.fillText(subtitle, state.width * 0.5, state.height * 0.53);
     }
   }
 

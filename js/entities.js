@@ -7,6 +7,21 @@
     { id: "gold", name: "Gold", density: 19.3, band: "HEAVY", color: "#facc15", glow: "rgba(250, 204, 21, 0.4)" },
   ];
 
+  const PUZZLES = [
+    {
+      name: "Batch 1 — Basic Assay",
+      requirements: { LIGHT: 1, MEDIUM: 1, HEAVY: 0 },
+    },
+    {
+      name: "Batch 2 — Alloy Balance",
+      requirements: { LIGHT: 2, MEDIUM: 1, HEAVY: 1 },
+    },
+    {
+      name: "Batch 3 — Master Crucible",
+      requirements: { LIGHT: 2, MEDIUM: 2, HEAVY: 2 },
+    },
+  ];
+
   const Entities = {
     player: null,
     ores: [],
@@ -16,6 +31,9 @@
     score: 0,
     totalCollected: 0,
     combo: 0,
+    puzzleIndex: 0,
+    puzzleComplete: false,
+    allPuzzlesComplete: false,
     keys: {},
     interactQueued: false,
     gravity: 1200,
@@ -154,11 +172,60 @@
       });
     },
 
+    getCurrentPuzzle() {
+      return PUZZLES[Math.min(this.puzzleIndex, PUZZLES.length - 1)];
+    },
+
+    checkPuzzleConditions() {
+      if (this.puzzleComplete || this.allPuzzlesComplete) return;
+      const req = this.getCurrentPuzzle().requirements;
+      const met = this.drums.every((d) => d.count >= (req[d.band] || 0));
+      if (met) {
+        this.puzzleComplete = true;
+        const bonus = (this.puzzleIndex + 1) * 300;
+        this.score += bonus;
+        if (this.puzzleIndex >= PUZZLES.length - 1) {
+          this.allPuzzlesComplete = true;
+        }
+        this.addFeedback(
+          this.player.x + this.player.w * 0.5,
+          this.player.y - 36,
+          `BATCH CLEAR +${bonus}!`,
+          "#fde047"
+        );
+      }
+    },
+
+    nextPuzzle() {
+      if (!this.puzzleComplete) return;
+      if (this.allPuzzlesComplete) {
+        this.puzzleIndex = 0;
+        this.score = 0;
+        this.totalCollected = 0;
+        this.combo = 0;
+        this.allPuzzlesComplete = false;
+      } else {
+        this.puzzleIndex += 1;
+      }
+      this.puzzleComplete = false;
+      for (const d of this.drums) {
+        d.count = 0;
+        d.collected = 0;
+        d.chamber = [];
+      }
+    },
+
     onKeyDown(key) {
       const k = key.toLowerCase();
       this.keys[k] = true;
       if (k === "e") {
         this.interactQueued = true;
+      }
+      if (k === "n" && this.puzzleComplete && !this.allPuzzlesComplete) {
+        this.nextPuzzle();
+      }
+      if (k === "enter" && this.allPuzzlesComplete) {
+        this.nextPuzzle();
       }
     },
 
@@ -471,6 +538,7 @@
               d.flashTimer = 0.65;
               const tag = rpmBonus > 0 ? ` +${rpmBonus}G` : "";
               this.addFeedback(d.x, d.y - d.h - 16, `SEPARATED ${sample.type.name} +${points}${tag}`, "#4ade80");
+              this.checkPuzzleConditions();
               // Distribute refined ore outward with rotational physics
               this.separatedOres.push({
                 x: d.x + dir * (d.w * 0.5 + 4),
