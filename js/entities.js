@@ -316,18 +316,29 @@
       const p = this.player;
       if (!p) return;
 
-      // Horizontal input
+      // Horizontal movement physics with smooth acceleration & friction
       let move = 0;
       if (this.keys["a"] || this.keys["arrowleft"]) move -= 1;
       if (this.keys["d"] || this.keys["arrowright"]) move += 1;
-      p.vx = move * p.speed;
+      const targetVx = move * p.speed;
+      const accel = p.onGround ? 18 : 10;
+      p.vx += (targetVx - p.vx) * Math.min(1, accel * dt);
+      if (Math.abs(p.vx) < 2 && move === 0) p.vx = 0;
       if (move !== 0) p.facing = move;
+
+      // Coyote time for forgiving jump feel
+      if (p.onGround) {
+        p.coyoteTimer = 0.1;
+      } else {
+        p.coyoteTimer = Math.max(0, (p.coyoteTimer || 0) - dt);
+      }
 
       // Jump input
       const jumpPressed = this.keys["w"] || this.keys["arrowup"] || this.keys[" "];
-      if (jumpPressed && p.onGround) {
+      if (jumpPressed && p.coyoteTimer > 0) {
         p.vy = -p.jumpForce;
         p.onGround = false;
+        p.coyoteTimer = 0;
       }
 
       // Gravity and position integration
@@ -336,8 +347,19 @@
       p.x += p.vx * dt;
       p.y += p.vy * dt;
 
-      // Clamp to screen bounds
-      p.x = Math.max(0, Math.min(width - p.w, p.x));
+      // Object boundaries: clamp player inside smelting hall viewport
+      const ceilingY = height * 0.14 + 24;
+      if (p.x < 0) {
+        p.x = 0;
+        p.vx = 0;
+      } else if (p.x + p.w > width) {
+        p.x = width - p.w;
+        p.vx = 0;
+      }
+      if (p.y < ceilingY) {
+        p.y = ceilingY;
+        if (p.vy < 0) p.vy = 0;
+      }
 
       // Platform collision (one-way top landing)
       p.onGround = false;
@@ -423,6 +445,32 @@
               o.angularVel *= 0.88;
               break;
             }
+          }
+        }
+      }
+
+      // Loose ore-to-ore sprite collision detection & momentum exchange
+      for (let i = 0; i < this.ores.length; i++) {
+        for (let j = i + 1; j < this.ores.length; j++) {
+          const a = this.ores[i];
+          const b = this.ores[j];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const dist = Math.hypot(dx, dy);
+          const minDist = a.radius + b.radius;
+          if (dist > 0 && dist < minDist) {
+            const nx = dx / dist;
+            const ny = dy / dist;
+            const overlap = (minDist - dist) * 0.5;
+            a.x -= nx * overlap;
+            a.y -= ny * overlap;
+            b.x += nx * overlap;
+            b.y += ny * overlap;
+            const tempVx = a.vx;
+            a.vx = b.vx * 0.7;
+            b.vx = tempVx * 0.7;
+            a.angularVel = a.vx * 0.04;
+            b.angularVel = b.vx * 0.04;
           }
         }
       }

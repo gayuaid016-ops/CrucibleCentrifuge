@@ -61,7 +61,7 @@
     ctx.fillStyle = "rgba(251, 146, 60, 0.85)";
     ctx.font = "400 12px system-ui, -apple-system, sans-serif";
     ctx.fillText(
-      "Phase 9 — Multi-Ore Batch Puzzles & Separation Requirements",
+      "Phase 10 — Sprite Collisions, Object Boundaries & Movement Physics",
       20,
       40
     );
