@@ -82,8 +82,8 @@
       ctx.textBaseline = "middle";
       const title = Entities.allPuzzlesComplete ? "ALL BATCHES COMPLETE!" : "BATCH COMPLETE!";
       const subtitle = Entities.allPuzzlesComplete
-        ? `Final Score: ${Entities.score} — Press [ENTER] to Restart`
-        : "Press [N] to Start Next Batch";
+        ? `Final Score: ${Entities.score} • Collected: ${Entities.totalCollected} — Press [ENTER] or [Shift+R] to Restart`
+        : "Press [N] or [ENTER] to Start Next Batch";
       ctx.fillText(title, state.width * 0.5, state.height * 0.46);
       ctx.fillStyle = "#e2e8f0";
       ctx.font = "500 15px system-ui, -apple-system, sans-serif";
@@ -130,6 +130,15 @@
   function handleKeyDown(event) {
     if (event.key === "p" || event.key === "P") {
       state.paused = !state.paused;
+      return;
+    }
+    if ((event.key === "R" && event.shiftKey)) {
+      state.paused = false;
+      Entities.restartGame(Platforms.list);
+      return;
+    }
+    if (event.key === "Enter" && Entities.puzzleComplete && !Entities.allPuzzlesComplete) {
+      Entities.nextPuzzle();
       return;
     }
     Entities.onKeyDown(event.key);

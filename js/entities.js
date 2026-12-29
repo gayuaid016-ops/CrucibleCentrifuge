@@ -252,6 +252,38 @@
         d.collected = 0;
         d.chamber = [];
       }
+      this.separatedOres = [];
+    },
+
+    restartGame(platforms) {
+      this.puzzleIndex = 0;
+      this.score = 0;
+      this.totalCollected = 0;
+      this.combo = 0;
+      this.puzzleComplete = false;
+      this.allPuzzlesComplete = false;
+      this.levelFailed = false;
+      this.levelTimer = 0;
+      this.separatedOres = [];
+      this.ores = [];
+      this.feedback = [];
+      for (const d of this.drums) {
+        d.count = 0;
+        d.collected = 0;
+        d.chamber = [];
+        d.spinSpeed = 1.8;
+      }
+      if (platforms) {
+        this.spawnInitialOres(platforms);
+      }
+    },
+
+    getStatus(paused) {
+      if (paused) return "PAUSED";
+      if (this.levelFailed) return "FAILED";
+      if (this.allPuzzlesComplete) return "VICTORY";
+      if (this.puzzleComplete) return "BATCH COMPLETE";
+      return "PLAYING";
     },
 
     onKeyDown(key) {
