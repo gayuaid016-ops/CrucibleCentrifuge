@@ -14,6 +14,8 @@
     drums: [],
     feedback: [],
     score: 0,
+    totalCollected: 0,
+    combo: 0,
     keys: {},
     interactQueued: false,
     gravity: 1200,
@@ -57,6 +59,10 @@
           flashTimer: 0,
           flashColor: "#38bdf8",
           count: 0,
+          collected: 0,
+          collectorRadius: 56,
+          collectorFlashTimer: 0,
+          collectorFlashColor: "#22c55e",
           chamber: [],
         },
         {
@@ -73,6 +79,10 @@
           flashTimer: 0,
           flashColor: "#cbd5e1",
           count: 0,
+          collected: 0,
+          collectorRadius: 58,
+          collectorFlashTimer: 0,
+          collectorFlashColor: "#22c55e",
           chamber: [],
         },
         {
@@ -89,6 +99,10 @@
           flashTimer: 0,
           flashColor: "#facc15",
           count: 0,
+          collected: 0,
+          collectorRadius: 56,
+          collectorFlashTimer: 0,
+          collectorFlashColor: "#22c55e",
           chamber: [],
         },
       ];
@@ -379,7 +393,38 @@
 
         if (s.life > s.maxLife || s.y > height + 30) {
           this.separatedOres.splice(i, 1);
+          continue;
         }
+
+        // Outer collector ring detection & collection logic
+        let collected = false;
+        if (!s.impurity && s.life > 0.25) {
+          for (const d of this.drums) {
+            const dcy = d.y - d.h * 0.5;
+            const dist = Math.hypot(s.x - d.x, s.y - dcy);
+            if (dist >= d.collectorRadius - 14 && dist <= d.collectorRadius + 14) {
+              if (s.type.band === d.band) {
+                this.combo += 1;
+                const bonus = 75 + Math.min(125, (this.combo - 1) * 15);
+                this.score += bonus;
+                this.totalCollected += 1;
+                d.collected += 1;
+                d.collectorFlashColor = "#22c55e";
+                d.collectorFlashTimer = 0.55;
+                const comboText = this.combo > 1 ? ` ×${this.combo}` : "";
+                this.addFeedback(s.x, s.y - 12, `COLLECTED +${bonus}${comboText}`, "#34d399");
+                this.separatedOres.splice(i, 1);
+                collected = true;
+                break;
+              } else {
+                this.combo = 0;
+                d.collectorFlashColor = "#ef4444";
+                d.collectorFlashTimer = 0.35;
+              }
+            }
+          }
+        }
+        if (collected) continue;
       }
 
       // Update density drums & centrifuge separation physics
@@ -387,6 +432,9 @@
         d.angle += d.spinSpeed * dt;
         if (d.flashTimer > 0) {
           d.flashTimer = Math.max(0, d.flashTimer - dt);
+        }
+        if (d.collectorFlashTimer > 0) {
+          d.collectorFlashTimer = Math.max(0, d.collectorFlashTimer - dt);
         }
         // Smooth damping back toward idle spin speed (1.8)
         if (d !== this.mouse.draggingDrum) {
@@ -594,9 +642,23 @@
         ctx.lineWidth = d.flashTimer > 0 || isHovered ? 3.5 : 2;
         ctx.strokeRect(left, top, d.w, d.h);
 
-        // Spinning centrifuge rotor inside drum window
+        // Outer collector ring around the drum
         const rcx = d.x;
         const rcy = top + d.h * 0.48;
+        ctx.save();
+        ctx.translate(rcx, rcy);
+        ctx.rotate(-d.angle * 0.45);
+        ctx.strokeStyle =
+          d.collectorFlashTimer > 0 ? d.collectorFlashColor : `${d.color}66`;
+        ctx.lineWidth = d.collectorFlashTimer > 0 ? 4 : 2.5;
+        ctx.setLineDash([14, 10]);
+        ctx.beginPath();
+        ctx.arc(0, 0, d.collectorRadius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        // Spinning centrifuge rotor inside drum window
         ctx.save();
         ctx.translate(rcx, rcy);
         ctx.rotate(d.angle);
@@ -645,12 +707,12 @@
         ctx.textBaseline = "bottom";
         ctx.fillText(d.band, d.x, top - 6);
 
-        // Sorted counter & live RPM badge
+        // Sorted counter, collected count & live RPM badge
         const rpm = Math.round(Math.abs(d.spinSpeed) * 60);
         ctx.fillStyle = isTurbo ? "#fb923c" : "rgba(226, 232, 240, 0.85)";
         ctx.font = "600 11px ui-monospace, SFMono-Regular, monospace";
         ctx.textBaseline = "top";
-        ctx.fillText(`×${d.count} • ${rpm} RPM`, d.x, d.y + 4);
+        ctx.fillText(`×${d.count} • C:${d.collected} • ${rpm} RPM`, d.x, d.y + 4);
       }
     },
 

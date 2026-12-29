@@ -61,7 +61,7 @@
     ctx.fillStyle = "rgba(251, 146, 60, 0.85)";
     ctx.font = "400 12px system-ui, -apple-system, sans-serif";
     ctx.fillText(
-      "Phase 7 — Ore Movement, Rotational Physics & Separated Ore Distribution",
+      "Phase 8 — Outer Collector Rings, Ore Detection, Collection & Combo Scoring",
       20,
       40
     );
@@ -70,7 +70,7 @@
     ctx.font = "400 12px ui-monospace, SFMono-Regular, monospace";
     ctx.textAlign = "right";
     ctx.fillText(
-      `SCORE ${Entities.score} | ${state.fps} FPS | ${state.paused ? "PAUSED" : "RUNNING"} (P)`,
+      `SCORE ${Entities.score} | COLLECTED ${Entities.totalCollected} | COMBO ×${Entities.combo} | ${state.fps} FPS | ${state.paused ? "PAUSED" : "RUNNING"} (P)`,
       state.width - 20,
       18
     );
