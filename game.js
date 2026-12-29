@@ -7,6 +7,7 @@
   const Background = window.CrucibleBackground;
   const Platforms = window.CruciblePlatforms;
   const Slag = window.CrucibleSlag;
+  const Entities = window.CrucibleEntities;
 
   const state = {
     width: 0,
@@ -24,6 +25,7 @@
     Background.build(state.width, state.height);
     Platforms.build(state.width, state.height);
     Slag.build(state.width, state.height);
+    Entities.build(state.width, state.height, Platforms.list);
   }
 
   function resizeCanvas() {
@@ -46,6 +48,7 @@
     Background.update(dt, state.time);
     Platforms.update(dt, state.time);
     Slag.update(dt, state.time, state.width, state.height);
+    Entities.update(dt, state.width, state.height, Platforms.list, Slag.pits);
   }
 
   function renderHUD() {
@@ -57,18 +60,23 @@
 
     ctx.fillStyle = "rgba(251, 146, 60, 0.85)";
     ctx.font = "400 12px system-ui, -apple-system, sans-serif";
-    ctx.fillText("Phase 3 — Modular Loop, Update & Render", 20, 40);
+    ctx.fillText("Phase 4 — Ore, Density Drums & Interaction (A/D Move, W/Space Jump, E Interact)", 20, 40);
 
     ctx.fillStyle = "rgba(148, 163, 184, 0.8)";
     ctx.font = "400 12px ui-monospace, SFMono-Regular, monospace";
     ctx.textAlign = "right";
-    ctx.fillText(`${state.fps} FPS | ${state.paused ? "PAUSED" : "RUNNING"} (P)`, state.width - 20, 18);
+    ctx.fillText(
+      `SCORE ${Entities.score} | ${state.fps} FPS | ${state.paused ? "PAUSED" : "RUNNING"} (P)`,
+      state.width - 20,
+      18
+    );
   }
 
   function render() {
     Background.render(ctx, state.width, state.height, state.time);
     Slag.renderPits(ctx, state.time);
     Platforms.render(ctx, state.height);
+    Entities.render(ctx);
     Slag.renderEmbers(ctx);
     renderHUD();
 
@@ -111,11 +119,18 @@
   function handleKeyDown(event) {
     if (event.key === "p" || event.key === "P") {
       state.paused = !state.paused;
+      return;
     }
+    Entities.onKeyDown(event.key);
+  }
+
+  function handleKeyUp(event) {
+    Entities.onKeyUp(event.key);
   }
 
   window.addEventListener("resize", resizeCanvas);
   window.addEventListener("keydown", handleKeyDown);
+  window.addEventListener("keyup", handleKeyUp);
 
   resizeCanvas();
   window.requestAnimationFrame(gameLoop);
