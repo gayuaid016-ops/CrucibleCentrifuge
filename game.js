@@ -8,6 +8,7 @@
   const Platforms = window.CruciblePlatforms;
   const Slag = window.CrucibleSlag;
   const Entities = window.CrucibleEntities;
+  const HUD = window.CrucibleHUD;
 
   const state = {
     width: 0,
@@ -53,77 +54,7 @@
   }
 
   function renderHUD() {
-    ctx.fillStyle = "rgba(226, 232, 240, 0.85)";
-    ctx.font = "600 16px system-ui, -apple-system, sans-serif";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "top";
-    ctx.fillText("CRUCIBLE CENTRIFUGE", 20, 18);
-
-    ctx.fillStyle = "rgba(251, 146, 60, 0.85)";
-    ctx.font = "400 12px system-ui, -apple-system, sans-serif";
-    ctx.fillText(
-      "Phase 14 — Level 2 Dual Target, Split Lanes, Coupled Gears & Tight Timer",
-      20,
-      40
-    );
-
-    // Guided instruction banner for Level 1
-    const guide = Entities.getGuideStep();
-    if (guide) {
-      ctx.font = "500 12px system-ui, -apple-system, sans-serif";
-      const gw = Math.min(state.width - 40, ctx.measureText(guide).width + 32);
-      const gx = (state.width - gw) * 0.5;
-      const gy = 18;
-      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
-      ctx.fillRect(gx, gy, gw, 28);
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.65)";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(gx, gy, gw, 28);
-      ctx.fillStyle = "#e0f2fe";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(guide, state.width * 0.5, gy + 14);
-      ctx.textAlign = "left";
-      ctx.textBaseline = "top";
-    }
-
-    // Compact puzzle requirements panel
-    const puzzle = Entities.getCurrentPuzzle();
-    const req = puzzle.requirements;
-    ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
-    ctx.fillRect(20, 62, 230, 82);
-    ctx.strokeStyle = Entities.puzzleComplete ? "#22c55e" : "rgba(148, 163, 184, 0.35)";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(20, 62, 230, 82);
-
-    ctx.fillStyle = "#e2e8f0";
-    ctx.font = "600 12px system-ui, -apple-system, sans-serif";
-    const timerTag =
-      Entities.levelTimer > 0
-        ? `  [${Math.ceil(Entities.levelTimer)}s]`
-        : "";
-    ctx.fillStyle = Entities.levelTimer > 0 && Entities.levelTimer <= 15 ? "#f87171" : "#e2e8f0";
-    ctx.fillText(`${puzzle.name}${timerTag}`, 30, 70);
-
-    ctx.font = "500 11px ui-monospace, SFMono-Regular, monospace";
-    let rowY = 90;
-    for (const d of Entities.drums) {
-      const target = req[d.band] || 0;
-      if (target <= 0) continue;
-      const done = d.count >= target;
-      ctx.fillStyle = done ? "#4ade80" : d.color;
-      ctx.fillText(`${done ? "✓" : "○"} ${d.band.padEnd(6)} : ${d.count}/${target}`, 30, rowY);
-      rowY += 16;
-    }
-
-    ctx.fillStyle = "rgba(148, 163, 184, 0.8)";
-    ctx.font = "400 12px ui-monospace, SFMono-Regular, monospace";
-    ctx.textAlign = "right";
-    ctx.fillText(
-      `SCORE ${Entities.score} | COLLECTED ${Entities.totalCollected} | COMBO ×${Entities.combo} | ${state.fps} FPS | ${state.paused ? "PAUSED" : "RUNNING"} (P)`,
-      state.width - 20,
-      18
-    );
+    HUD.render(ctx, state, Entities, Slag);
   }
 
   function render() {
