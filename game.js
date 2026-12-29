@@ -61,7 +61,7 @@
     ctx.fillStyle = "rgba(251, 146, 60, 0.85)";
     ctx.font = "400 12px system-ui, -apple-system, sans-serif";
     ctx.fillText(
-      "Phase 6 — Density & Centrifugal Force Separation • Q/R or Drag/Scroll Drums to Spin Faster",
+      "Phase 7 — Ore Movement, Rotational Physics & Separated Ore Distribution",
       20,
       40
     );

@@ -10,6 +10,7 @@
   const Entities = {
     player: null,
     ores: [],
+    separatedOres: [],
     drums: [],
     feedback: [],
     score: 0,
@@ -93,6 +94,7 @@
       ];
 
       this.ores = [];
+      this.separatedOres = [];
       this.feedback = [];
       this.spawnInitialOres(platforms);
     },
@@ -113,6 +115,8 @@
           y: p.y - 16,
           vx: 0,
           vy: 0,
+          angle: Math.random() * Math.PI * 2,
+          angularVel: (Math.random() - 0.5) * 0.6,
           radius: 12,
           type,
         });
@@ -127,8 +131,10 @@
       this.ores.push({
         x: p.x + 24 + Math.random() * Math.max(20, p.w - 48),
         y: p.y - 18,
-        vx: 0,
-        vy: 0,
+        vx: (Math.random() - 0.5) * 40,
+        vy: -80,
+        angle: Math.random() * Math.PI * 2,
+        angularVel: (Math.random() - 0.5) * 4,
         radius: 12,
         type,
       });
@@ -305,6 +311,77 @@
         }
       }
 
+      // Update loose world ore movement & rotational physics
+      for (const o of this.ores) {
+        const prevBottom = o.y + o.radius;
+        o.vy += this.gravity * 0.85 * dt;
+        o.x += o.vx * dt;
+        o.y += o.vy * dt;
+        o.angle += o.angularVel * dt;
+
+        // Horizontal bounds bounce
+        if (o.x - o.radius < 0) {
+          o.x = o.radius;
+          o.vx = Math.abs(o.vx) * 0.5;
+          o.angularVel = o.vx * 0.04;
+        } else if (o.x + o.radius > width) {
+          o.x = width - o.radius;
+          o.vx = -Math.abs(o.vx) * 0.5;
+          o.angularVel = o.vx * 0.04;
+        }
+
+        // Platform landing with bounce & rolling friction
+        const nextBottom = o.y + o.radius;
+        if (o.vy >= 0) {
+          for (const plat of platforms) {
+            const overlapX = o.x + o.radius > plat.x + 2 && o.x - o.radius < plat.x + plat.w - 2;
+            if (overlapX && prevBottom <= plat.y + 8 && nextBottom >= plat.y) {
+              o.y = plat.y - o.radius;
+              o.vy = Math.abs(o.vy) > 90 ? -o.vy * 0.35 : 0;
+              o.vx *= 0.86;
+              o.angularVel *= 0.88;
+              break;
+            }
+          }
+        }
+      }
+
+      // Update separated ore distribution stream
+      for (let i = this.separatedOres.length - 1; i >= 0; i--) {
+        const s = this.separatedOres[i];
+        s.life += dt;
+        s.vy += this.gravity * 0.78 * dt;
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        s.angle += s.angularVel * dt;
+
+        // Check slag splash for impurities
+        if (s.impurity) {
+          for (const pit of slagPits) {
+            if (s.x > pit.x && s.x < pit.x + pit.w && s.y > pit.y) {
+              this.addFeedback(s.x, pit.y - 16, "SLAG DISPOSE", "#fb923c");
+              this.separatedOres.splice(i, 1);
+              break;
+            }
+          }
+        } else {
+          // Bounce & settle refined ores onto platforms
+          for (const plat of platforms) {
+            if (s.vy > 0 && s.x > plat.x && s.x < plat.x + plat.w && s.y + 6 >= plat.y && s.y - 6 <= plat.y + 10) {
+              s.y = plat.y - 6;
+              s.vy = Math.abs(s.vy) > 70 ? -s.vy * 0.3 : 0;
+              s.vx *= 0.78;
+              s.angularVel *= 0.75;
+              break;
+            }
+          }
+        }
+
+        if (s.life > s.maxLife || s.y > height + 30) {
+          this.separatedOres.splice(i, 1);
+        }
+      }
+
       // Update density drums & centrifuge separation physics
       for (const d of this.drums) {
         d.angle += d.spinSpeed * dt;
@@ -335,6 +412,8 @@
 
           if (sample.progress >= 1.0) {
             d.chamber.splice(i, 1);
+            const dir = d.spinSpeed >= 0 ? 1 : -1;
+            const tangentialSpeed = Math.min(240, 80 + omega * 18);
             if (sample.type.band === d.band) {
               const rpmBonus = omega >= 4.0 ? Math.round((omega - 3) * 15) : 0;
               const points = 100 + Math.min(100, rpmBonus);
@@ -344,10 +423,36 @@
               d.flashTimer = 0.65;
               const tag = rpmBonus > 0 ? ` +${rpmBonus}G` : "";
               this.addFeedback(d.x, d.y - d.h - 16, `SEPARATED ${sample.type.name} +${points}${tag}`, "#4ade80");
+              // Distribute refined ore outward with rotational physics
+              this.separatedOres.push({
+                x: d.x + dir * (d.w * 0.5 + 4),
+                y: d.y - d.h * 0.55,
+                vx: dir * (tangentialSpeed * 0.55),
+                vy: -220 - Math.random() * 60,
+                angle: sample.angle,
+                angularVel: dir * (6 + omega * 0.8),
+                type: sample.type,
+                impurity: false,
+                life: 0,
+                maxLife: 8.0,
+              });
             } else {
               d.flashColor = "#ef4444";
               d.flashTimer = 0.65;
               this.addFeedback(d.x, d.y - d.h - 16, `IMPURITY: ${sample.type.name} Ejected`, "#f87171");
+              // Eject impurity toward molten slag pit
+              this.separatedOres.push({
+                x: d.x + dir * (d.w * 0.5 + 6),
+                y: d.y - d.h * 0.6,
+                vx: dir * (tangentialSpeed * 0.85),
+                vy: -290,
+                angle: sample.angle,
+                angularVel: dir * 12,
+                type: sample.type,
+                impurity: true,
+                life: 0,
+                maxLife: 5.0,
+              });
             }
           }
         }
@@ -424,12 +529,14 @@
           this.addFeedback(p.x + p.w * 0.5, p.y - 16, `Picked up ${p.carrying.type.name}`, p.carrying.type.color);
         }
       } else {
-        // Drop carried ore right in front of the player
+        // Drop carried ore right in front of the player with tumble momentum
         this.ores.push({
           x: p.x + p.w * 0.5 + p.facing * 20,
-          y: p.y + p.h - 12,
-          vx: 0,
-          vy: 0,
+          y: p.y + p.h - 18,
+          vx: p.vx * 0.6 + p.facing * 95,
+          vy: -150,
+          angle: 0,
+          angularVel: p.facing * 6,
           radius: 12,
           type: p.carrying.type,
         });
@@ -444,9 +551,27 @@
     render(ctx) {
       this.renderDrums(ctx);
       this.renderOres(ctx);
+      this.renderSeparatedOres(ctx);
       this.renderPlayer(ctx);
       this.renderPrompts(ctx);
       this.renderFeedback(ctx);
+    },
+
+    renderSeparatedOres(ctx) {
+      for (const s of this.separatedOres) {
+        const fade = s.life > s.maxLife - 1.5 ? Math.max(0, (s.maxLife - s.life) / 1.5) : 1;
+        ctx.save();
+        ctx.globalAlpha = fade;
+        ctx.translate(s.x, s.y);
+        ctx.rotate(s.angle);
+
+        ctx.fillStyle = s.impurity ? "#ef4444" : s.type.color;
+        ctx.fillRect(-6, -4, 12, 8);
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(-6, -4, 12, 8);
+        ctx.restore();
+      }
     },
 
     renderDrums(ctx) {
@@ -540,7 +665,9 @@
         ctx.arc(0, 0, o.radius + 7, 0, Math.PI * 2);
         ctx.fill();
 
-        // Angular mixed-ore chunk polygon
+        // Angular mixed-ore chunk polygon rotated by live physics angle
+        ctx.save();
+        ctx.rotate(o.angle || 0);
         ctx.fillStyle = o.type.color;
         ctx.beginPath();
         ctx.moveTo(-10, -4);
@@ -555,6 +682,7 @@
         ctx.strokeStyle = "#0f172a";
         ctx.lineWidth = 2;
         ctx.stroke();
+        ctx.restore();
 
         // Tiny density tag
         ctx.fillStyle = "#e2e8f0";
