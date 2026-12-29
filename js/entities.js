@@ -312,7 +312,7 @@
       target.flashTimer = 0.15;
     },
 
-    update(dt, width, height, platforms, slagPits) {
+    update(dt, width, height, platforms, slagPits, slagCrests = []) {
       const p = this.player;
       if (!p) return;
 
@@ -373,6 +373,26 @@
             p.onGround = true;
             break;
           }
+        }
+      }
+
+      // Molten slag crest hazard collision detection
+      if (p.hazardCooldown > 0) {
+        p.hazardCooldown = Math.max(0, p.hazardCooldown - dt);
+      }
+      for (const crest of slagCrests) {
+        const hit =
+          p.x + p.w > crest.x &&
+          p.x < crest.x + crest.w &&
+          p.y + p.h > crest.y &&
+          p.y < crest.y + crest.h;
+        if (hit && !(p.hazardCooldown > 0)) {
+          p.vy = -480;
+          p.vx = (p.x + p.w * 0.5 < crest.x + crest.w * 0.5 ? -1 : 1) * 240;
+          p.hazardCooldown = 0.8;
+          this.combo = 0;
+          this.addFeedback(p.x + p.w * 0.5, p.y - 16, "SLAG CREST!", "#fef08a");
+          break;
         }
       }
 

@@ -48,7 +48,7 @@
     Background.update(dt, state.time);
     Platforms.update(dt, state.time);
     Slag.update(dt, state.time, state.width, state.height);
-    Entities.update(dt, state.width, state.height, Platforms.list, Slag.pits);
+    Entities.update(dt, state.width, state.height, Platforms.list, Slag.pits, Slag.getActiveCrests());
   }
 
   function renderHUD() {
@@ -61,7 +61,7 @@
     ctx.fillStyle = "rgba(251, 146, 60, 0.85)";
     ctx.font = "400 12px system-ui, -apple-system, sans-serif";
     ctx.fillText(
-      "Phase 10 — Sprite Collisions, Object Boundaries & Movement Physics",
+      "Phase 11 — Timed Slag Crest Hazards, Detection & Collision Effects",
       20,
       40
     );
