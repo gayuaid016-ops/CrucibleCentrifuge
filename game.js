@@ -61,7 +61,7 @@
     ctx.fillStyle = "rgba(251, 146, 60, 0.85)";
     ctx.font = "400 12px system-ui, -apple-system, sans-serif";
     ctx.fillText(
-      "Phase 11 — Timed Slag Crest Hazards, Detection & Collision Effects",
+      "Phase 12 — Coupled Gear Mechanisms & Momentum Transfer",
       20,
       40
     );

@@ -128,6 +128,11 @@
       this.ores = [];
       this.separatedOres = [];
       this.feedback = [];
+      // Coupled gear linkages between neighbouring density drums
+      this.couplings = [
+        { a: this.drums[0], b: this.drums[1], ratio: -0.65, gearAngle: 0, energy: 0 },
+        { a: this.drums[1], b: this.drums[2], ratio: -0.65, gearAngle: 0, energy: 0 },
+      ];
       this.spawnInitialOres(platforms);
     },
 
@@ -562,6 +567,28 @@
         if (collected) continue;
       }
 
+      // Coupled gear momentum transfer between neighbouring density drums
+      if (this.couplings) {
+        for (const c of this.couplings) {
+          const targetB = c.a.spinSpeed * c.ratio;
+          const targetA = c.b.spinSpeed / c.ratio;
+          const diff = c.a.spinSpeed - targetA;
+          const transfer = 0.85 * dt;
+
+          if (c.a === this.mouse.draggingDrum) {
+            c.b.spinSpeed += (targetB - c.b.spinSpeed) * Math.min(1, transfer * 3.0);
+          } else if (c.b === this.mouse.draggingDrum) {
+            c.a.spinSpeed += (targetA - c.a.spinSpeed) * Math.min(1, transfer * 3.0);
+          } else {
+            c.a.spinSpeed += (targetA - c.a.spinSpeed) * Math.min(1, transfer);
+            c.b.spinSpeed += (targetB - c.b.spinSpeed) * Math.min(1, transfer);
+          }
+
+          c.energy = Math.min(1, Math.abs(diff) / 8);
+          c.gearAngle += ((c.a.spinSpeed - c.b.spinSpeed) * 0.5) * dt;
+        }
+      }
+
       // Update density drums & centrifuge separation physics
       for (const d of this.drums) {
         d.angle += d.spinSpeed * dt;
@@ -733,12 +760,59 @@
     },
 
     render(ctx) {
+      this.renderCouplings(ctx);
       this.renderDrums(ctx);
       this.renderOres(ctx);
       this.renderSeparatedOres(ctx);
       this.renderPlayer(ctx);
       this.renderPrompts(ctx);
       this.renderFeedback(ctx);
+    },
+
+    renderCouplings(ctx) {
+      if (!this.couplings) return;
+      for (const c of this.couplings) {
+        const ax = c.a.x;
+        const ay = c.a.y - c.a.h * 0.5;
+        const bx = c.b.x;
+        const by = c.b.y - c.b.h * 0.5;
+        const mx = (ax + bx) * 0.5;
+        const my = (ay + by) * 0.5;
+
+        // Drive linkage shaft
+        ctx.save();
+        ctx.strokeStyle = c.energy > 0.25 ? "rgba(249, 115, 22, 0.7)" : "rgba(100, 116, 139, 0.45)";
+        ctx.lineWidth = c.energy > 0.25 ? 4 : 3;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Meshing transfer gear at midpoint
+        ctx.translate(mx, my);
+        ctx.rotate(c.gearAngle);
+        ctx.fillStyle = "#1e293b";
+        ctx.beginPath();
+        ctx.arc(0, 0, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = c.energy > 0.25 ? "#fb923c" : "#64748b";
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        // Gear teeth spokes
+        ctx.strokeStyle = c.energy > 0.25 ? "#fde047" : "#94a3b8";
+        ctx.lineWidth = 3;
+        for (let t = 0; t < 6; t++) {
+          const ang = (t * Math.PI) / 3;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(ang) * 9, Math.sin(ang) * 9);
+          ctx.lineTo(Math.cos(ang) * 18, Math.sin(ang) * 18);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
     },
 
     renderSeparatedOres(ctx) {
