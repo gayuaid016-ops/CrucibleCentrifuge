@@ -60,7 +60,11 @@
 
     ctx.fillStyle = "rgba(251, 146, 60, 0.85)";
     ctx.font = "400 12px system-ui, -apple-system, sans-serif";
-    ctx.fillText("Phase 4 — Ore, Density Drums & Interaction (A/D Move, W/Space Jump, E Interact)", 20, 40);
+    ctx.fillText(
+      "Phase 5 — A/D Move • W/Space Jump • E Interact • Q/R or Drag/Scroll Drums to Spin",
+      20,
+      40
+    );
 
     ctx.fillStyle = "rgba(148, 163, 184, 0.8)";
     ctx.font = "400 12px ui-monospace, SFMono-Regular, monospace";
@@ -128,9 +132,41 @@
     Entities.onKeyUp(event.key);
   }
 
+  function getCanvasCoords(event) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: event.clientX - rect.left,
+      y: event.clientY - rect.top,
+    };
+  }
+
+  function handleMouseMove(event) {
+    const { x, y } = getCanvasCoords(event);
+    Entities.onMouseMove(x, y);
+  }
+
+  function handleMouseDown(event) {
+    const { x, y } = getCanvasCoords(event);
+    Entities.onMouseDown(x, y, event.button);
+  }
+
+  function handleMouseUp(event) {
+    const { x, y } = getCanvasCoords(event);
+    Entities.onMouseUp(x, y, Platforms.list);
+  }
+
+  function handleWheel(event) {
+    const { x, y } = getCanvasCoords(event);
+    Entities.onWheel(x, y, event.deltaY);
+  }
+
   window.addEventListener("resize", resizeCanvas);
   window.addEventListener("keydown", handleKeyDown);
   window.addEventListener("keyup", handleKeyUp);
+  canvas.addEventListener("mousemove", handleMouseMove);
+  canvas.addEventListener("mousedown", handleMouseDown);
+  window.addEventListener("mouseup", handleMouseUp);
+  canvas.addEventListener("wheel", handleWheel, { passive: true });
 
   resizeCanvas();
   window.requestAnimationFrame(gameLoop);

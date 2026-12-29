@@ -16,6 +16,7 @@
     keys: {},
     interactQueued: false,
     gravity: 1200,
+    mouse: { x: 0, y: 0, down: false, hoveredDrum: null, draggingDrum: null, lastAngle: 0, dragMoved: false },
 
     build(width, height, platforms) {
       const floorY = height * 0.86;
@@ -142,6 +143,85 @@
       this.keys[key.toLowerCase()] = false;
     },
 
+    findDrumAtPoint(x, y) {
+      for (const d of this.drums) {
+        const left = d.x - d.w * 0.5 - 8;
+        const right = d.x + d.w * 0.5 + 8;
+        const top = d.y - d.h - 8;
+        const bottom = d.y + 8;
+        if (x >= left && x <= right && y >= top && y <= bottom) {
+          return d;
+        }
+      }
+      return null;
+    },
+
+    onMouseMove(x, y) {
+      this.mouse.x = x;
+      this.mouse.y = y;
+
+      if (this.mouse.down && this.mouse.draggingDrum) {
+        const d = this.mouse.draggingDrum;
+        const cy = d.y - d.h * 0.5;
+        const angle = Math.atan2(y - cy, x - d.x);
+        let delta = angle - this.mouse.lastAngle;
+        if (delta > Math.PI) delta -= Math.PI * 2;
+        if (delta < -Math.PI) delta += Math.PI * 2;
+
+        d.angle += delta;
+        d.spinSpeed = Math.max(-14, Math.min(14, delta * 28));
+        this.mouse.lastAngle = angle;
+        if (Math.abs(delta) > 0.02) {
+          this.mouse.dragMoved = true;
+        }
+        return;
+      }
+
+      this.mouse.hoveredDrum = this.findDrumAtPoint(x, y);
+    },
+
+    onMouseDown(x, y, button) {
+      if (button !== 0) return;
+      this.mouse.down = true;
+      this.mouse.x = x;
+      this.mouse.y = y;
+      this.mouse.dragMoved = false;
+
+      const drum = this.findDrumAtPoint(x, y);
+      if (drum) {
+        const cy = drum.y - drum.h * 0.5;
+        this.mouse.draggingDrum = drum;
+        this.mouse.lastAngle = Math.atan2(y - cy, x - drum.x);
+      }
+    },
+
+    onMouseUp(x, y, platforms) {
+      if (this.mouse.draggingDrum && !this.mouse.dragMoved) {
+        const d = this.mouse.draggingDrum;
+        if (this.player && this.player.carrying) {
+          this.loadOreIntoDrum(d, platforms);
+        } else {
+          // Impulse spin on click
+          d.spinSpeed = Math.max(-14, Math.min(14, d.spinSpeed + 3.5));
+          d.flashColor = d.color;
+          d.flashTimer = 0.25;
+          this.addFeedback(d.x, d.y - d.h - 14, "SPIN +", d.color);
+        }
+      }
+      this.mouse.down = false;
+      this.mouse.draggingDrum = null;
+      this.mouse.hoveredDrum = this.findDrumAtPoint(x, y);
+    },
+
+    onWheel(x, y, deltaY) {
+      const target = this.findDrumAtPoint(x, y) || this.findNearestDrum();
+      if (!target) return;
+      const impulse = deltaY > 0 ? 1.8 : -1.8;
+      target.spinSpeed = Math.max(-14, Math.min(14, target.spinSpeed + impulse));
+      target.flashColor = target.color;
+      target.flashTimer = 0.15;
+    },
+
     update(dt, width, height, platforms, slagPits) {
       const p = this.player;
       if (!p) return;
@@ -210,13 +290,31 @@
         this.handleInteract(platforms);
       }
 
+      // Keyboard rotation controls (Q = CCW, R = CW) for nearest or hovered drum
+      const activeDrum = this.mouse.hoveredDrum || this.findNearestDrum();
+      if (activeDrum) {
+        const accel = this.keys["shift"] ? 18 : 10;
+        if (this.keys["q"]) {
+          activeDrum.spinSpeed = Math.max(-14, activeDrum.spinSpeed - accel * dt);
+        }
+        if (this.keys["r"]) {
+          activeDrum.spinSpeed = Math.min(14, activeDrum.spinSpeed + accel * dt);
+        }
+      }
+
       // Update density drums
       for (const d of this.drums) {
         d.angle += d.spinSpeed * dt;
         if (d.flashTimer > 0) {
           d.flashTimer = Math.max(0, d.flashTimer - dt);
         }
-        d.spinSpeed = Math.max(1.8, d.spinSpeed - dt * 1.4);
+        // Smooth damping back toward idle spin speed (1.8)
+        if (d !== this.mouse.draggingDrum) {
+          const targetIdle = d.spinSpeed < 0 ? -1.8 : 1.8;
+          if (Math.abs(d.spinSpeed) > 1.8) {
+            d.spinSpeed += (targetIdle - d.spinSpeed) * Math.min(1, dt * 1.1);
+          }
+        }
       }
 
       // Update floating feedback messages
@@ -255,28 +353,37 @@
       return -1;
     },
 
+    loadOreIntoDrum(drum, platforms) {
+      const p = this.player;
+      if (!p || !p.carrying) return;
+      const ore = p.carrying;
+      if (ore.type.band === drum.band) {
+        const rpmBonus = Math.abs(drum.spinSpeed) >= 4.0 ? 50 : 0;
+        const points = 100 + rpmBonus;
+        this.score += points;
+        drum.count += 1;
+        drum.spinSpeed = drum.spinSpeed < 0 ? -11 : 11;
+        drum.flashColor = "#22c55e";
+        drum.flashTimer = 0.65;
+        const bonusText = rpmBonus > 0 ? " (RPM BONUS!)" : "";
+        this.addFeedback(drum.x, drum.y - drum.h - 14, `+${points} ${ore.type.name}${bonusText}`, "#4ade80");
+      } else {
+        drum.flashColor = "#ef4444";
+        drum.flashTimer = 0.65;
+        this.addFeedback(drum.x, drum.y - drum.h - 14, `Wrong Drum (${drum.band})`, "#f87171");
+      }
+      p.carrying = null;
+      if (this.ores.length < 4) {
+        this.spawnRandomOre(platforms);
+      }
+    },
+
     handleInteract(platforms) {
       const p = this.player;
       const nearDrum = this.findNearestDrum();
 
       if (p.carrying && nearDrum) {
-        const ore = p.carrying;
-        if (ore.type.band === nearDrum.band) {
-          this.score += 100;
-          nearDrum.count += 1;
-          nearDrum.spinSpeed = 10;
-          nearDrum.flashColor = "#22c55e";
-          nearDrum.flashTimer = 0.65;
-          this.addFeedback(nearDrum.x, nearDrum.y - nearDrum.h - 14, `+100 ${ore.type.name} Sorted!`, "#4ade80");
-        } else {
-          nearDrum.flashColor = "#ef4444";
-          nearDrum.flashTimer = 0.65;
-          this.addFeedback(nearDrum.x, nearDrum.y - nearDrum.h - 14, `Wrong Drum (${nearDrum.band})`, "#f87171");
-        }
-        p.carrying = null;
-        if (this.ores.length < 4) {
-          this.spawnRandomOre(platforms);
-        }
+        this.loadOreIntoDrum(nearDrum, platforms);
         return;
       }
 
@@ -316,12 +423,20 @@
       for (const d of this.drums) {
         const left = d.x - d.w * 0.5;
         const top = d.y - d.h;
+        const isHovered = this.mouse.hoveredDrum === d || this.mouse.draggingDrum === d;
+        const isTurbo = Math.abs(d.spinSpeed) >= 4.0;
+
+        // Highlight halo when hovered or spinning fast
+        if (isHovered || isTurbo) {
+          ctx.fillStyle = isTurbo ? "rgba(249, 115, 22, 0.18)" : "rgba(226, 232, 240, 0.1)";
+          ctx.fillRect(left - 6, top - 6, d.w + 12, d.h + 12);
+        }
 
         // Drum body
         ctx.fillStyle = "#1e2430";
         ctx.fillRect(left, top, d.w, d.h);
-        ctx.strokeStyle = d.flashTimer > 0 ? d.flashColor : d.color;
-        ctx.lineWidth = d.flashTimer > 0 ? 3.5 : 2;
+        ctx.strokeStyle = d.flashTimer > 0 ? d.flashColor : isHovered ? "#f97316" : d.color;
+        ctx.lineWidth = d.flashTimer > 0 || isHovered ? 3.5 : 2;
         ctx.strokeRect(left, top, d.w, d.h);
 
         // Spinning centrifuge rotor inside drum window
@@ -331,7 +446,7 @@
         ctx.translate(rcx, rcy);
         ctx.rotate(d.angle);
 
-        ctx.strokeStyle = d.color;
+        ctx.strokeStyle = isTurbo ? "#f97316" : d.color;
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.arc(0, 0, 16, 0, Math.PI * 1.4);
@@ -354,11 +469,12 @@
         ctx.textBaseline = "bottom";
         ctx.fillText(d.band, d.x, top - 6);
 
-        // Sorted counter badge
-        ctx.fillStyle = "rgba(226, 232, 240, 0.85)";
+        // Sorted counter & live RPM badge
+        const rpm = Math.round(Math.abs(d.spinSpeed) * 60);
+        ctx.fillStyle = isTurbo ? "#fb923c" : "rgba(226, 232, 240, 0.85)";
         ctx.font = "600 11px ui-monospace, SFMono-Regular, monospace";
         ctx.textBaseline = "top";
-        ctx.fillText(`×${d.count}`, d.x, d.y + 4);
+        ctx.fillText(`×${d.count} • ${rpm} RPM`, d.x, d.y + 4);
       }
     },
 
@@ -439,9 +555,15 @@
       const p = this.player;
       if (!p) return;
 
+      const hovered = this.mouse.hoveredDrum;
+      if (hovered && !p.carrying) {
+        this.drawPrompt(ctx, hovered.x, hovered.y - hovered.h - 28, "Drag/Scroll/Q/R Spin • Click Impulse");
+        return;
+      }
+
       const nearDrum = this.findNearestDrum();
       if (p.carrying && nearDrum) {
-        this.drawPrompt(ctx, nearDrum.x, nearDrum.y - nearDrum.h - 28, `[E] Load ${nearDrum.band}`);
+        this.drawPrompt(ctx, nearDrum.x, nearDrum.y - nearDrum.h - 28, `[E] or Click Load ${nearDrum.band}`);
         return;
       }
 
